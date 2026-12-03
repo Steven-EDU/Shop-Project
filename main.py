@@ -8,7 +8,7 @@ can gamble on lottery tickets.
 """
 
 
-from items import Item, LotteryTicket, build_shop
+from items import Item, LotteryTicket, build_shop, Colors
 
 # Kept as a named constant so the starting budget can be changed in one place.
 STARTING_BUDGET = 15.00
@@ -17,13 +17,13 @@ STARTING_BUDGET = 15.00
 def print_receipt(shopping_cart: list[Item], cart_total: float, user_budget: float) -> None:
     """Display the final receipt, with the leftover budget shown as change."""
     print("")
-    print("--- Receipt ---")
+    print(Colors.text_color("--- Receipt ---", Colors.BRIGHT_BLUE))
     for i, item in enumerate(shopping_cart):
         print(f"[{i + 1}] {item}")
-    print("---         ---")
-    print(f"Your total is ${cart_total:.2f}")
-    print(f"Your change is ${user_budget:.2f}")
-    print("---------------")
+    print(Colors.text_color("---         ---",Colors.BRIGHT_BLUE))
+    print(f"Your total is {Colors.text_color(f'${cart_total:.2f}',Colors.YELLOW)}")
+    print(f"Your change is {Colors.text_color(f'${user_budget:.2f}',Colors.YELLOW)}")
+    print(Colors.text_color("---------------",Colors.BRIGHT_BLUE))
 
 
 def call_user_input(num_options: int, can_go_back: bool) -> int:
@@ -43,13 +43,13 @@ def call_user_input(num_options: int, can_go_back: bool) -> int:
         # int() raises ValueError on anything that isn't a whole number, so
         # catching it keeps a typo from crashing the program.
         try:
-            user_choice = int(input("Type the number of the selection you would like to make: "))
+            user_choice = int(input(Colors.text_color("\nType the number of the selection you would like to make: ", Colors.ORANGE)))
         except ValueError, IndexError:
-            print("\nTry typing in a valid answer please!\n")
+            print(Colors.text_color("\nTry typing in a valid answer please!\n", Colors.RED))
             continue
 
         if user_choice < lowest_choice or user_choice > num_options:
-            print("\nThat is not an option! Try that again please!\n")
+            print(Colors.text_color("\nThat is not an option! Try that again please!\n", Colors.RED))
             continue
 
         # Allows the input to be used as an index
@@ -83,7 +83,7 @@ def stage_2(
     None (and the budget unchanged) if the user went back.
     """
     while True:
-        print("What item would you like?")
+        print(Colors.text_color("\nWhat item would you like?\n", Colors.BRIGHT_BLUE))
         print("[0] Go Back")
         for i, item in enumerate(category_items):
             print(f"[{i + 1}] {item.menu_line()}") # Changed to menu_line() method
@@ -97,10 +97,10 @@ def stage_2(
         chosen_item: Item = category_items[item_index]
 
         if not chosen_item.is_available():
-            print(f"Sorry, {chosen_item.name} is sold out!\n")
+            print(Colors.text_color(f"Sorry, {chosen_item.name} is sold out!\n", Colors.RED))
             continue
         elif user_budget < chosen_item.price:
-            print(f"You can't afford that! You only have ${user_budget:.2f}!")
+            print(Colors.text_color(f"\nYou can't afford that! You only have ${user_budget:.2f}!", Colors.RED))
             continue
         else:
             chosen_item.buy()
@@ -126,8 +126,8 @@ def gambling(
     # isinstance source: https://youtu.be/7hQhEoMyB04
     # Used as a type checker and searching method to find tickets
     while any(isinstance(item, LotteryTicket) for item in shopping_cart):
-        print("You have a ticket!! Would you like to redeem it?")
-        redeem_choice = input("Type here (Yes/No): ")
+        print(Colors.text_color("\nYou have a ticket!! Would you like to redeem it?", Colors.GREEN))
+        redeem_choice = input(Colors.text_color("\nType here (Yes/No): ", Colors.ORANGE))
 
         if redeem_choice.lower() != "yes":
             break
@@ -141,7 +141,7 @@ def gambling(
                 cart_total -= item.price
                 user_budget += winnings
                 print("")
-                print(f"Congrats! You won ${winnings} from a {item.name}!!")
+                print(Colors.text_color(f"Congrats! You won ${winnings} from a {item.name}!!", Colors.GREEN))
                 break
 
     return cart_total, user_budget
@@ -154,24 +154,24 @@ def pre_checkout(cart_total: float, user_budget: float, shopping_cart: list[Item
     Returns True to keep shopping, or False to head to the receipt.
     """
     print("")
-    print("--- SHOPPING LIST ---")
+    print(Colors.text_color("--- SHOPPING LIST ---", Colors.BRIGHT_BLUE))
     # Reference for enumerate: https://realpython.com/python-enumerate/
     for i, item in enumerate(shopping_cart):
         print(f"[{i + 1}] {item}")
-    print("---         ---")
-    print(f"Your total is ${cart_total:.2f}")
-    print(f"You have ${user_budget:.2f} left")
-    print("---------------------")
+    print(Colors.text_color("------        -------", Colors.BRIGHT_BLUE))
+    print(Colors.text_color(f"Your total is ${cart_total:.2f}", Colors.YELLOW))
+    print(Colors.text_color(f"You have ${user_budget:.2f} left", Colors.YELLOW))
+    print(Colors.text_color("---------------------", Colors.BRIGHT_BLUE))
 
     while True:
-        print("Would you like to purchase something else? (Yes/No)")
-        shop_again = input("type here: ").lower()
+        print(Colors.text_color("\nWould you like to purchase something else? (Yes/No)", Colors.ORANGE))
+        shop_again = input(Colors.text_color("type here: ",Colors.ORANGE)).lower()
         print("")
         if shop_again == "no":
             return False
         if shop_again == "yes":
             return True
-        print("\nTry typing that again please!\n")
+        print(Colors.text_color("\nTry typing that again please!\n",  Colors.RED))
 
 
 def main() -> None:
@@ -188,13 +188,13 @@ def main() -> None:
     user_budget: float = STARTING_BUDGET
     is_shopping: bool = True
 
-    print("Welcome to Slow Way!\n")
+    print(Colors.text_color("\nWelcome to Slow Way!\n", Colors.ORANGE))
 
     shop_items: dict[str, list[Item]] = build_shop()  # Create the shop's default items and prices
 
     while is_shopping:
-        print(f"Looks like you have a budget of ${user_budget:.2f}!")
-        print("What are you looking for today?")
+        print(f"Looks like you have a budget of {Colors.text_color(f'${user_budget:.2f}',Colors.YELLOW)}!")
+        print(Colors.text_color("\nWhat are you looking for today?\n", Colors.BRIGHT_BLUE))
 
         
         chosen_category: list[Item] = stage_1(shop_items)
@@ -210,7 +210,7 @@ def main() -> None:
         is_shopping = pre_checkout(cart_total, user_budget, shopping_cart)
 
     print_receipt(shopping_cart, cart_total, user_budget)
-    print("Thanks for shopping at Slow Way!")
+    print(Colors.text_color("Thanks for shopping at Slow Way!\n", Colors.ORANGE))
 
 
 if __name__ == "__main__":
