@@ -7,17 +7,14 @@ A text-based shopping simulator where the user spends a fixed budget and
 can gamble on lottery tickets.
 """
 
-import random
+
+from items import Item, LotteryTicket, build_shop
 
 # Kept as a named constant so the starting budget can be changed in one place.
 STARTING_BUDGET = 15.00
 
-class TooBroke(Exception):
-    """ shown whenever user budget is not enough for an item price """
-    #https://learn.zybooks.com/zybook/NORMANDALECSCI1101RunningenFall2026/chapter/21/section/3
 
-
-def print_receipt(shopping_cart: list[str], cart_total: float, user_budget: float) -> None:
+def print_receipt(shopping_cart: list[Item], cart_total: float, user_budget: float) -> None:
     """Display the final receipt, with the leftover budget shown as change."""
     print("")
     print("--- Receipt ---")
@@ -47,7 +44,7 @@ def call_user_input(num_options: int, can_go_back: bool) -> int:
         # catching it keeps a typo from crashing the program.
         try:
             user_choice = int(input("Type the number of the selection you would like to make: "))
-        except (ValueError, IndexError):
+        except ValueError, IndexError:
             print("\nTry typing in a valid answer please!\n")
             continue
 
@@ -59,7 +56,7 @@ def call_user_input(num_options: int, can_go_back: bool) -> int:
         return user_choice - 1
 
 
-def stage_1(shop_items: dict[str, dict[str, float]]) -> dict[str, float]:
+def stage_1(shop_items: dict[str, list[Item]]) -> list[Item]:
     """
     Let the user pick a store category.
 
@@ -78,7 +75,7 @@ def stage_1(shop_items: dict[str, dict[str, float]]) -> dict[str, float]:
 
 
 def stage_2(
-    category_items: dict[str, float], user_budget: float) -> tuple[str | None, float, float]:
+    category_items: list[Item], user_budget: float) -> tuple[Item | None, float]:
     """
     Let the user pick an item from a category and pay for it.
 
@@ -89,34 +86,32 @@ def stage_2(
         print("What item would you like?")
         print("[0] Go Back")
         for i, item in enumerate(category_items):
-            print(f"[{i + 1}] ${category_items[item]:.2f} for {item}")
+            print(f"[{i + 1}] {item.menu_line()}") # Changed to menu_line() method
 
         item_index: int = call_user_input(len(category_items), True)
 
-        # The price and budget still have to be returned when going back so
-        # the caller can unpack the same three values every time.
         if item_index == -1:
-            return None, 0.0, user_budget
+            return None, user_budget
 
-        item_list = list(category_items.keys())
-        item_name = item_list[item_index]
-        item_price = category_items[item_name]
-        try:
-            if user_budget < item_price:
-                raise TooBroke
-            else:
-                user_budget = user_budget - item_price
-                break
-        except TooBroke:
+
+        chosen_item: Item = category_items[item_index]
+
+        if not chosen_item.is_available():
+            print(f"Sorry, {chosen_item.name} is sold out!\n")
+            continue
+        elif user_budget < chosen_item.price:
             print(f"You can't afford that! You only have ${user_budget:.2f}!")
-    return item_name, item_price, user_budget
+            continue
+        else:
+            chosen_item.buy()
+            user_budget = user_budget - chosen_item.price
+            return chosen_item, user_budget
 
 
 def gambling(
-    shopping_cart: list[str],
-    cart_total: float,
-    user_budget: float,
-    ticket_prices: dict[str, float],
+    shopping_cart: list[Item], 
+    cart_total: float, 
+    user_budget: float
 ) -> tuple[float, float]:
     """
     Offer to redeem any lottery tickets in the cart.
@@ -128,31 +123,31 @@ def gambling(
     """
     # Looping over ticket_prices (instead of checking for each ticket by name) 
     # means a new ticket added to the shop works here automatically.
-    while any(ticket in shopping_cart for ticket in ticket_prices):
+    # isinstance source: https://youtu.be/7hQhEoMyB04
+    # Used as a type checker and searching method to find tickets
+    while any(isinstance(item, LotteryTicket) for item in shopping_cart):
         print("You have a ticket!! Would you like to redeem it?")
         redeem_choice = input("Type here (Yes/No): ")
 
         if redeem_choice.lower() != "yes":
             break
 
-        # Redeem one ticket per pass
-        # The break keeps the user from redeeming several tickets on a single "yes".
-        for ticket_name, ticket_price in ticket_prices.items():
-            if ticket_name in shopping_cart:
-                shopping_cart.remove(ticket_name)
+        # Checks one ticket at a time, using class inheritance instead of name
+        for item in shopping_cart:
+            if isinstance(item, LotteryTicket):
+                shopping_cart.remove(item)
+                winnings = item.redeem()
 
-                winnings = random.randint(0, int(ticket_price * 5))
-
-                cart_total -= ticket_price
+                cart_total -= item.price
                 user_budget += winnings
                 print("")
-                print(f"Congrats! You won ${winnings} from a {ticket_name}!!")
+                print(f"Congrats! You won ${winnings} from a {item.name}!!")
                 break
 
     return cart_total, user_budget
 
 
-def pre_checkout(cart_total: float, user_budget: float, shopping_cart: list[str]) -> bool:
+def pre_checkout(cart_total: float, user_budget: float, shopping_cart: list[Item]) -> bool:
     """
     Show the cart so far and ask whether the user wants to keep shopping.
 
@@ -187,36 +182,31 @@ def main() -> None:
     the user is done shopping.
     """
 
-    shop_items: dict[str, dict[str, float]] = {
-        "Snacks": {"Chips": 2.50, "Cookies": 3.20, "Pretzels": 2.48},
-        "Food": {"Milk": 2.87, "Bread": 1.82, "Eggs": 3.89},
-        "Drinks": {"Water": 1.00, "Juice": 1.50, "Soda": 2.15},
-        "Lottery Ticket": {"$10 Ticket": 10.0, "$100 Ticket": 100.0},
-    }
 
     cart_total: float = 0.0
-    shopping_cart: list[str] = []
+    shopping_cart: list[Item] = [] # Holds Items instead of names
     user_budget: float = STARTING_BUDGET
     is_shopping: bool = True
 
     print("Welcome to Slow Way!\n")
 
+    shop_items: dict[str, list[Item]] = build_shop()  # Create the shop's default items and prices
+
     while is_shopping:
         print(f"Looks like you have a budget of ${user_budget:.2f}!")
         print("What are you looking for today?")
 
-        chosen_category: dict[str, float] = stage_1(shop_items)
+        
+        chosen_category: list[Item] = stage_1(shop_items)
 
-        chosen_item, item_price, user_budget = stage_2(chosen_category, user_budget)
+        chosen_item, user_budget = stage_2(chosen_category, user_budget)
         if chosen_item is None:
             continue
 
         shopping_cart.append(chosen_item)
-        cart_total += item_price
+        cart_total += chosen_item.price
 
-        cart_total, user_budget = gambling(
-            shopping_cart, cart_total, user_budget, shop_items["Lottery Ticket"]
-        )
+        cart_total, user_budget = gambling(shopping_cart, cart_total, user_budget)
         is_shopping = pre_checkout(cart_total, user_budget, shopping_cart)
 
     print_receipt(shopping_cart, cart_total, user_budget)
